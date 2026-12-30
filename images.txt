@@ -1,1 +1,1 @@
-# 源镜像 目标镜像 镜像时间 镜像hash
+ubuntu:26.04 registry.cn-hangzhou.aliyuncs.com/bill080307/docker.io:ubuntu-26.04 0 0

@@ -7,7 +7,10 @@
 ```
 .
 ├── .github/workflows/
-│   └── skopeo-version.yml   # 手动触发，输出当前 skopeo 版本
+│   ├── skopeo-version.yml   # 手动触发，输出当前 skopeo 版本
+│   └── sync.yml             # 手动触发，同步镜像并更新 images.txt
+├── scripts/
+│   └── sync.sh              # 同步脚本
 ├── images.txt               # 镜像同步清单
 └── README.md
 ```
@@ -29,9 +32,35 @@ docker.io/library/nginx:latest  registry.example.cn/library/nginx:latest  2026-1
 ## 流水线
 
 - `skopeo-version.yml`：在 GitHub Actions 页面手动触发（Actions → skopeo version → Run workflow），输出运行环境中的 skopeo 版本。
+- `sync.yml`：手动触发（Actions → sync images → Run workflow），执行 `scripts/sync.sh`：
+  1. 逐行读取 `images.txt`，跳过空行和 `#` 注释；
+  2. 用 `skopeo inspect --raw` 计算源镜像 digest，与记录中的 hash 比较，一致则跳过；
+  3. hash 不一致时执行 `skopeo copy --all` 从源镜像复制到目标镜像；
+  4. 更新该行的 hash 和时间为当前 UTC 时间，并提交推送 `images.txt`。
+
+### 凭证说明
+
+- 源镜像：公开仓库无需登录，`skopeo inspect` / `skopeo copy` 直接匿名拉取。
+- 目标镜像：上传需要登录，通过 GitHub 仓库 Secrets 配置以下两个变量：
+
+| Secret 名称 | 说明 |
+| --- | --- |
+| `DEST_USERNAME` | 目标仓库用户名 |
+| `DEST_PASSWORD` | 目标仓库密码 / 访问令牌 |
+
+配置路径：GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret。
+
+工作流通过 `env` 注入，脚本在 `skopeo copy` 时以 `--dest-creds "$DEST_USERNAME:$DEST_PASSWORD"` 传给 skopeo：
+
+```yaml
+env:
+  DEST_USERNAME: ${{ secrets.DEST_USERNAME }}
+  DEST_PASSWORD: ${{ secrets.DEST_PASSWORD }}
+```
 
 ## 本地使用
 
 ```bash
 skopeo --version
+bash scripts/sync.sh images.txt
 ```
