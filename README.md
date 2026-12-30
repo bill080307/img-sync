@@ -34,8 +34,8 @@ docker.io/library/nginx:latest  registry.example.cn/library/nginx:latest  2026-1
 - `skopeo-version.yml`：在 GitHub Actions 页面手动触发（Actions → skopeo version → Run workflow），输出运行环境中的 skopeo 版本。
 - `sync.yml`：手动触发（Actions → sync images → Run workflow），执行 `scripts/sync.sh`：
   1. 逐行读取 `images.txt`，跳过空行和 `#` 注释；
-  2. 用 `skopeo inspect --raw` 计算源镜像 digest，与记录中的 hash 比较，一致则跳过；
-  3. hash 不一致时执行 `skopeo copy --all` 从源镜像复制到目标镜像；
+  2. 仅取 `linux/amd64` 单架构，用 `skopeo inspect --override-os linux --override-arch amd64` 获取该架构 digest，与记录中的 hash 比较，一致则跳过；
+  3. hash 不一致时执行 `skopeo copy --override-os linux --override-arch amd64` 从源镜像复制到目标镜像；
   4. 更新该行的 hash 和时间为当前 UTC 时间，并提交推送 `images.txt`。
 
 ### 凭证说明

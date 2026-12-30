@@ -21,9 +21,14 @@ trap 'rm -f "$TMP"' EXIT
 changed=0
 failed=0
 
+# 只同步 linux/amd64 单架构
+PLATFORM_OS="linux"
+PLATFORM_ARCH="amd64"
+
 digest_of() {
   local ref="$1"
-  skopeo inspect --raw "docker://$ref" | sha256sum | awk '{print "sha256:" $1}'
+  skopeo inspect --override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH" \
+    --format '{{.Digest}}' "docker://$ref"
 }
 
 while IFS= read -r line || [[ -n "$line" ]]; do
@@ -55,7 +60,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   fi
 
   echo "    hash changed: $img_hash -> $src_digest, copying to $dst"
-  copy_args=(--all)
+  copy_args=(--override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH")
   if [[ -n "$DEST_USERNAME" && -n "$DEST_PASSWORD" ]]; then
     copy_args+=(--dest-creds "$DEST_USERNAME:$DEST_PASSWORD")
   fi
