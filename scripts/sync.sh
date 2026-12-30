@@ -109,17 +109,72 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   fi
 
   echo "    hash changed: $img_hash -> $src_digest, copying to $dst"
-  # 强制 Docker schema2 (v2s2) 格式，兼容阿里云 ACR 控制台层信息展示
-  copy_args=(--override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH" --format v2s2)
-  if [[ -n "$DEST_USERNAME" && -n "$DEST_PASSWORD" ]]; then
-    copy_args+=(--dest-creds "$DEST_USERNAME:$DEST_PASSWORD")
-  fi
-  if ! skopeo copy "${copy_args[@]}" "docker://$src" "docker://$dst"; then
-    echo "    copy failed: $src -> $dst" >&2
+  workdir="$(mktemp -d)"
+
+  # 1) 拉取源镜像 amd64 到本地 OCI 布局，并转为 Docker schema2 (v2s2)
+  #    v2s2 兼容阿里云 ACR 控制台层信息展示
+  if ! skopeo copy --override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH" --format v2s2 \
+      "docker://$src" "oci:$workdir:latest"; then
+    echo "    pull source failed: $src" >&2
+    rm -rf "$workdir"
     failed=1
     printf '%s\n' "$line" >> "$TMP"
     continue
   fi
+
+  # 2) 将 config.created 改写为真实镜像时间，使 podman images 的 CREATED 显示正常
+  if ! python3 - "$workdir" "$new_time" <<'PY'
+import hashlib, json, os, sys
+
+root, created = sys.argv[1], sys.argv[2]
+blobs = os.path.join(root, "blobs", "sha256")
+
+def read_blob(desc):
+    return open(os.path.join(blobs, desc.split(":", 1)[1]), "rb").read()
+
+def write_blob(data):
+    h = hashlib.sha256(data).hexdigest()
+    with open(os.path.join(blobs, h), "wb") as f:
+        f.write(data)
+    return "sha256:" + h, len(data)
+
+index = json.load(open(os.path.join(root, "index.json")))
+desc = index["manifests"][0]
+man = json.loads(read_blob(desc["digest"]))
+cfg = json.loads(read_blob(man["config"]["digest"]))
+cfg["created"] = created
+new_cfg = json.dumps(cfg, separators=(",", ":"), sort_keys=True).encode()
+cfg_digest, cfg_size = write_blob(new_cfg)
+man["config"]["digest"] = cfg_digest
+man["config"]["size"] = cfg_size
+new_man = json.dumps(man, separators=(",", ":"), sort_keys=True).encode()
+man_digest, man_size = write_blob(new_man)
+desc["digest"] = man_digest
+desc["size"] = man_size
+with open(os.path.join(root, "index.json"), "w") as f:
+    json.dump(index, f)
+PY
+  then
+    echo "    rewrite created failed: $src" >&2
+    rm -rf "$workdir"
+    failed=1
+    printf '%s\n' "$line" >> "$TMP"
+    continue
+  fi
+
+  # 3) 推送到目标仓库
+  push_args=()
+  if [[ -n "$DEST_USERNAME" && -n "$DEST_PASSWORD" ]]; then
+    push_args+=(--dest-creds "$DEST_USERNAME:$DEST_PASSWORD")
+  fi
+  if ! skopeo copy "${push_args[@]}" "oci:$workdir:latest" "docker://$dst"; then
+    echo "    copy failed: $src -> $dst" >&2
+    rm -rf "$workdir"
+    failed=1
+    printf '%s\n' "$line" >> "$TMP"
+    continue
+  fi
+  rm -rf "$workdir"
 
   printf '%s %s %s %s\n' "$src" "$dst" "$new_time" "$src_digest" >> "$TMP"
   changed=1

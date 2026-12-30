@@ -1,1 +1,2 @@
-ubuntu:26.04 registry.cn-hangzhou.aliyuncs.com/bill080307/docker.io:ubuntu-26.04 2026-11-23T15:48:40Z sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c
+ubuntu:26.04 registry.cn-hangzhou.aliyuncs.com/bill080307/docker.io:ubuntu-26.04 2026-11-23T15:48:40Z sha256:0
+ubuntu:24.04 registry.cn-hangzhou.aliyuncs.com/bill080307/docker.io:ubuntu-24.04 0 0

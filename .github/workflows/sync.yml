@@ -2,6 +2,9 @@ name: sync images
 
 on:
   workflow_dispatch:
+  schedule:
+    # 每周一 06:00（北京时间 UTC+8），即 UTC 周日 22:00
+    - cron: "0 22 * * 0"
 
 permissions:
   contents: write
