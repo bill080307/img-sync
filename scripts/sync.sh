@@ -109,7 +109,8 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   fi
 
   echo "    hash changed: $img_hash -> $src_digest, copying to $dst"
-  copy_args=(--override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH")
+  # 强制 Docker schema2 (v2s2) 格式，兼容阿里云 ACR 控制台层信息展示
+  copy_args=(--override-os "$PLATFORM_OS" --override-arch "$PLATFORM_ARCH" --format v2s2)
   if [[ -n "$DEST_USERNAME" && -n "$DEST_PASSWORD" ]]; then
     copy_args+=(--dest-creds "$DEST_USERNAME:$DEST_PASSWORD")
   fi

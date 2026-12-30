@@ -24,7 +24,7 @@
 ```
 
 - 镜像真实时间：优先取镜像 label `org.opencontainers.image.created`，没有则取 config `created`，格式为 UTC ISO8601。
-- 镜像hash：源镜像 linux/amd64 单架构 manifest 的 digest，与同步后目标镜像的 manifest digest 一致，便于 pull 后直接对比。
+- 镜像hash：源镜像 linux/amd64 单架构 manifest 的 digest，用于判断源镜像是否更新。推送时强制转为 Docker schema2（`--format v2s2`）以兼容阿里云 ACR 控制台层信息展示，因此目标 manifest digest 与源不同；config digest（即镜像 ID）不变，可用于校验同步结果。
 
 示例：
 
