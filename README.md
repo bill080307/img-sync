@@ -20,8 +20,11 @@
 `images.txt` 每行一条记录，共 4 列，以空格或制表符分隔，`#` 开头的行为注释：
 
 ```
-源镜像  目标镜像  镜像时间  镜像hash
+源镜像  目标镜像  镜像真实时间  镜像hash
 ```
+
+- 镜像真实时间：优先取镜像 label `org.opencontainers.image.created`，没有则取 config `created`，格式为 UTC ISO8601。
+- 镜像hash：源镜像 linux/amd64 单架构 manifest 的 digest，与同步后目标镜像的 manifest digest 一致，便于 pull 后直接对比。
 
 示例：
 
@@ -36,7 +39,7 @@ docker.io/library/nginx:latest  registry.example.cn/library/nginx:latest  2026-1
   1. 逐行读取 `images.txt`，跳过空行和 `#` 注释；
   2. 仅取 `linux/amd64` 单架构，用 `skopeo inspect --override-os linux --override-arch amd64` 获取该架构 digest，与记录中的 hash 比较，一致则跳过；
   3. hash 不一致时执行 `skopeo copy --override-os linux --override-arch amd64` 从源镜像复制到目标镜像；
-  4. 更新该行的 hash 和时间为当前 UTC 时间，并提交推送 `images.txt`。
+  4. 更新该行的 hash 和时间为镜像的真实构建时间（优先取 label `org.opencontainers.image.created`，没有则取 config `created`），并提交推送 `images.txt`。
 
 ### 凭证说明
 
